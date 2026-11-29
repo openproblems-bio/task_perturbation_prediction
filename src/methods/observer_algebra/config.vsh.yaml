@@ -1,0 +1,117 @@
+__merge__: /src/api/comp_method.yaml
+
+name: observer_algebra
+label: Observer Algebra (MultiObserver)
+summary: Closed-form Multi-Observer Algebra perturbation predictor with transductive H4 pseudolabeling (optional inductive disable).
+description: |
+  100% closed-form Multi-Observer Algebra perturbation predictor (`multiobserver`,
+  `device='auto'`) with zero manual data picking, zero manual pre-processing, zero neural-net
+  SGD, zero external pretrained weights, and full `.save_npz()` / `.load_npz()` persistence:
+    1. Loads ALL cell types, ALL numeric statistical layers in `de_train.h5ad`, any numeric
+       `.obsm` embeddings, and raw `obs['SMILES']` character n-gram counts across all
+       perturbations, then runs `multiobserver.audit_observers` (Wachter Jacobi-ensemble
+       residual audit on CUDA/CPU) to automatically drop deterministically synced statistical
+       derivatives (`t`, `logFC`, `P.Value`, `adj.P.Value`, `B`, `is_de`, `is_de_adj`,
+       `sign_log10_pval`, `sign_log10_adj_pval`, `post_lognorm`, `fdr`) while keeping genuinely
+       independent views.
+    2. Round 0 fits one `HarmonicSupervisedMultiObserver` (or `SupervisedMultiObserver` when
+       `--readout linear` is selected) per target cell type strictly on observed `de_train`
+       rows (`k=None` automatic target-directed LOO-R^2 rank selection, `harmonics='auto'`
+       MacKay Gaussian marginal evidence, Rubin MAR `nan_policy='marginalize'`).
+    3. By default (`--pseudolabel_rounds 5`, `--disable_pseudolabel false`), Rounds 1..R run
+       iterative cross-cell-type H4 pseudolabeling (analogous to OpenProblems'
+       `nn_retraining_with_pseudolabels` workflow): strictly unmeasured `id_map`
+       `(cell_type, sm_name)` entries are populated in the target layer across rounds (never
+       modifying measured `de_train` data) so partially observed target cell types anchor each
+       other and prevent cytotoxic-lymphocyte / source-block precision dominance under block
+       missingness. Emits an explicit transductive warning when active; pass
+       `--disable_pseudolabel` (or `--pseudolabel_rounds 0`) for strictly inductive fitting.
+links:
+  repository: https://github.com/robertdbak/multiview
+  documentation: https://github.com/robertdbak/multiview/tree/main/code/packages/multiobserver
+references:
+  bibtex: |
+    @misc{bak2026imperfectviews,
+      title  = {Algebra for Imperfect Views},
+      author = {B{\k{a}}k, Robert},
+      year   = {2026},
+      url    = {https://github.com/robertdbak/multiview}
+    }
+info:
+  preferred_normalization: log_cp10k
+arguments:
+  - name: "--k"
+    type: integer
+    default: 0
+    description: Shared latent rank K (default 0 uses `k=None` automatic target-directed LOO-R^2 selection).
+    info:
+      test_default: 4
+  - name: "--reg"
+    type: double
+    default: 0.0001
+    description: Diagonal noise floor regularization inside MultiObserverCalculus (`1e-4` system default).
+  - name: "--student_t_df"
+    type: double
+    default: 0.0
+    description: Optional degrees of freedom nu for Student-t IRLS outlier robustness (default <= 0 uses exact Gaussian EIV).
+  - name: "--n_iter"
+    type: integer
+    default: 40
+    description: Number of closed-form MAR EM iterations per fit.
+    info:
+      test_default: 5
+  - name: "--pseudolabel_rounds"
+    type: integer
+    default: 5
+    description: Number of iterative cross-cell-type H4 pseudolabeling rounds after Round 0 (set 0 or pass `--disable_pseudolabel` for strictly inductive fitting).
+    info:
+      test_default: 0
+  - name: "--disable_pseudolabel"
+    type: boolean
+    default: false
+    description: Disable transductive `id_map` pseudolabeling and run strictly inductive single-pass fitting (`pseudolabel_rounds = 0`).
+  - name: "--readout"
+    type: string
+    default: "auto_h4"
+    choices: ["auto_h4", "linear"]
+    description: System estimator class (`auto_h4` = HarmonicSupervisedMultiObserver; `linear` = SupervisedMultiObserver).
+  - name: "--joint"
+    type: boolean
+    default: true
+    description: Whether to fit the shared latent manifold jointly with target y.
+  - name: "--profile"
+    type: string
+    default: "best"
+    choices: ["best", "strict"]
+    description: Sensor-physics profile ('best' uses project.toml; 'strict' uses universal zero-peeking & strictly inductive project.strict.toml).
+  - name: "--device"
+    type: string
+    default: "auto"
+    choices: ["auto", "cpu", "cuda"]
+    description: Execution backend (`auto` uses CUDA when available and pure-NumPy CPU otherwise).
+  - name: "--save_models_dir"
+    type: string
+    default: ""
+    description: Optional directory to persist fitted per-cell-type `.save_npz()` MultiObserver archives (also honors `--output_model`).
+resources:
+  - type: python_script
+    path: script.py
+  - path: project.toml
+  - path: project.strict.toml
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      - type: apt
+        packages:
+          - git
+      - type: python
+        upgrade: false
+        packages:
+          - "multiobserver @ git+https://github.com/robertdbak/multiview.git@main#subdirectory=code/packages/multiobserver"
+  - type: native
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [midtime, midmem, midcpu]

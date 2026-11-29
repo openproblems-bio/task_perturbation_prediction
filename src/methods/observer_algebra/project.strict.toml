@@ -1,0 +1,32 @@
+name = "openproblems_perturbation_prediction_strict"
+profile = "strict"
+mode = "regression"
+enforce_raw_data = true
+nan_policy = "marginalize"
+allow_joint = "force_true"
+allow_harmonic = "auto"
+target_unit = "linear"
+target_scale_policy = "isotropic"
+target_exposure = "none"
+
+[observer_specs.DE_Layer]
+unit = "linear"
+scale_policy = "isotropic"
+exposure = "none"
+
+[observer_specs.OBSM_Embedding]
+unit = "linear"
+scale_policy = "isotropic"
+exposure = "none"
+
+[observer_specs.SMILES]
+unit = "log1p"
+scale_policy = "isotropic"
+exposure = "none"
+description = "Universal untouched SMILES character n-gram counts (Log1p, isotropic, exposure='none')"
+
+[openproblems]
+n_iter = 40
+pseudolabel_rounds = 0
+disable_pseudolabel = true
+readout = "auto_h4"

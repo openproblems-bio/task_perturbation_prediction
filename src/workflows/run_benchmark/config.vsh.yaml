@@ -79,6 +79,7 @@ dependencies:
   - name: methods/lgc_ensemble
   - name: methods/transformer_ensemble
   - name: methods/pyboost
+  - name: methods/observer_algebra
   - name: metrics/mean_rowwise_error
   - name: metrics/mean_rowwise_correlation
 repositories:
