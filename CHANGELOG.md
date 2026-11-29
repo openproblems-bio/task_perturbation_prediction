@@ -1,5 +1,9 @@
 # task_perturbation_prediction 1.1.0
 
+## NEW FUNCTIONALITY
+
+* Add `methods/observer_algebra` (Observer Algebra / `multiobserver`): Closed-form `HarmonicSupervisedMultiObserver` + Wachter `audit_observers` perturbation predictor (with optional `--disable_pseudolabel` / `--profile strict`).
+
 ## MAJOR CHANGES
 
 * Update to Viash 0.9 (PR #71):
