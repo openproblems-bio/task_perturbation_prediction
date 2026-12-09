@@ -1,5 +1,9 @@
 # task_perturbation_prediction 1.1.0
 
+## NEW FUNCTIONALITY
+
+* Added `power_tensor_chem` (`PowerTensorChem-PP`), a dataset-agnostic multi-modal chemical-structure, statistical-power-aware low-rank tensor and direct-metric neural ensemble method for cross-cell-type perturbation response prediction.
+
 ## MAJOR CHANGES
 
 * Update to Viash 0.9 (PR #71):
