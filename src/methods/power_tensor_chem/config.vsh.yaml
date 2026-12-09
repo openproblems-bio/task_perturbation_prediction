@@ -1,0 +1,90 @@
+__merge__: ../../api/comp_method.yaml
+
+name: power_tensor_chem
+label: PowerTensorChem-PP
+summary: "Multi-modal chemical-structure + statistical-power-aware low-rank tensor & direct-metric neural ensemble"
+description: |
+  PowerTensorChem-PP is a dataset-agnostic, zero-leakage ensemble designed for cross-cell-type
+  small-molecule differential gene expression prediction without external weight downloads or
+  hard-coded compound/cell-type identifiers:
+
+  1. **Automatic Anchor & Covariate-Matched Feature Detection**: Automatically identifies training
+     cell types, target cell types, and shared anchor compounds from `(de_train, id_map)` and
+     computes cell-type profiles strictly on anchors and compound profiles strictly on training
+     cell types, eliminating target-encoding covariate shift.
+  2. **Probit t-Score Linearization + Statistical Power Scaling + `logFC` + Offline SMILES Kernel**:
+     Maps `clipped_sign_log10_pval` via the exact Probit transform, incorporates `sqrt(N_c / N_bar)`
+     cell-count power scaling from `uns["single_cell_obs"]` when present, extracts cell-count-invariant
+     drug similarity from `layers["logFC"]`, and constructs an offline multi-scale SMILES chemical
+     similarity kernel & SVD embedding from `obs["SMILES"]` (char 2-5 n-gram TF-IDF + physicochemical
+     descriptors).
+  3. **Diverse 6-Expert Ensemble + Direct Multi-Metric Neural Training + Internal OOF Stacking**:
+     Combines (i) dual-mode Anchor-Bilinear & Expr/logFC/SMILES Kernel Ridge, (ii) unbiased
+     two-way ANOVA PowerTucker-SVD tensor completion, (iii) scale- and anchor-mixture-augmented
+     Chem-KNN, (iv) covariate-matched ExtraTrees, and (v-vi) multi-seed Bilinear-Gated
+     DirectMetric-ResMLP (base + conservative Stage-2 consensus pseudo-label refinement) trained
+     directly on the exact differentiable Open Problems composite loss (`0.60*MRRMSE + 0.25*MMAE +
+     0.15*(1 - Cosine)`), stacked via leakage-free internal Leave-One-Cell-Type-Out & cross-lineage
+     OOF CV with variance-restoring radial scaling.
+links:
+  repository: https://github.com/zzhiwen168/sc-openbench
+  documentation: https://github.com/zzhiwen168/sc-openbench
+arguments:
+  - type: integer
+    name: --n_pca
+    default: 72
+    description: Number of Probit-space PCA components for linear/tensor/tree experts.
+    info:
+      test_default: 32
+  - type: integer
+    name: --n_mlp_seeds
+    default: 4
+    description: Number of random seeds for the DirectMetric-ResMLP ensemble.
+    info:
+      test_default: 1
+  - type: integer
+    name: --mlp_epochs
+    default: 140
+    description: Number of training epochs per DirectMetric-ResMLP seed.
+    info:
+      test_default: 15
+  - type: integer
+    name: --n_trees
+    default: 600
+    description: Number of trees for the CovMatched-ExtraTrees expert.
+    info:
+      test_default: 50
+  - type: boolean
+    name: --use_pseudolabel
+    default: true
+    description: Whether to run Stage-2 conservative consensus pseudo-label refinement.
+    info:
+      test_default: false
+  - type: boolean
+    name: --skip_internal_cv
+    default: false
+    description: Skip internal OOF stacking CV (fast smoke-test mode only; full benchmark runs internal CV).
+    info:
+      test_default: true
+  - type: integer
+    name: --seed
+    default: 0
+    description: Base random seed for deterministic execution.
+resources:
+  - type: python_script
+    path: script.py
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1.0.0
+    setup:
+      - type: python
+        packages:
+          - scikit-learn
+          - scipy
+          - pandas
+  - type: native
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [midtime, midmem, midcpu, gpu]

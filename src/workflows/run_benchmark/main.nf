@@ -11,7 +11,8 @@ methods = [
   jn_ap_op2,
   scape,
   transformer_ensemble,
-  pyboost
+  pyboost,
+  power_tensor_chem
 ]
 
 // construct list of metrics
