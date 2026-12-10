@@ -1,3 +1,16 @@
+# task_perturbation_prediction (unreleased)
+
+## BUG FIXES
+
+* Fix the metric formulas shown in the `mean_rowwise_correlation` descriptions (#81, #82):
+
+  - Pearson and Spearman: divide the covariance by the product of the standard deviations, not the variances.
+  - Spearman: label the formula Mean-Spearman instead of Mean-Pearson.
+  - Cosine: write the norms with `\lVert`/`\rVert`, because Markdown turned `\|` into a single `|`.
+
+* Fix the typo "bis" in the `mean_rowwise_error` descriptions.
+
+
 # task_perturbation_prediction 1.1.0
 
 ## MAJOR CHANGES
