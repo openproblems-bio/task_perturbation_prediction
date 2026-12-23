@@ -1,0 +1,83 @@
+__merge__: ../../api/comp_method.yaml
+
+name: lpm
+label: LPM
+summary: "Large Perturbation Model: learned perturbation, readout and context embeddings decoded by an MLP"
+description: |
+  The Large Perturbation Model (LPM) represents an experiment as a tuple of three symbols, a perturbation (here the
+  compound), a readout (the gene) and a context (the cell type), and learns one embedding per symbol. A multilayer
+  perceptron on the concatenated embeddings predicts the scalar outcome of the tuple. It is trained from scratch on
+  every (cell type, compound, gene) entry of the training data, with the squared error as loss, so a held-out
+  compound and cell type pair is predicted from the compound's embedding (learned in the other cell types), the cell
+  type's embedding and each gene's embedding.
+
+  This component ports the authors' PyTorch Lightning model to plain PyTorch without architectural changes:
+  embeddings of equal dimension, concatenation in the order context, perturbation, readout, `num_layers` blocks of
+  Linear, ReLU and Dropout, a linear output, Xavier initialisation of the linear layers, AdamW and an exponential
+  learning rate decay per epoch. The target is the `layer` values themselves (default: clipped signed log10
+  p-values), as LPM applies no normalisation. The default hyperparameters are the authors' released LINCS
+  configuration, which had the lowest validation RMSE among the configurations tried (the three released
+  configurations and three points of the paper's search grid) on compounds held out of B cells and Myeloid cells
+  in the training data; the number of epochs is the mean best epoch of that validation (early stopping). The
+  prediction is the mean of the models trained with the paper's five seeds.
+references:
+  doi:
+    - 10.1038/s43588-025-00870-1
+links:
+  documentation: https://github.com/perturblib/perturblib
+  repository: https://github.com/perturblib/perturblib
+arguments:
+  - type: integer
+    name: --embedding_dim
+    default: 128
+    description: Dimension of each of the context, perturbation and readout embeddings.
+  - type: integer
+    name: --hidden_dim
+    default: 256
+    description: Width of the hidden layers of the MLP.
+  - type: integer
+    name: --num_layers
+    default: 2
+    description: Number of hidden Linear-ReLU-Dropout blocks of the MLP.
+  - type: double
+    name: --dropout
+    default: 0.1
+    description: Dropout probability after each hidden layer.
+  - type: double
+    name: --learning_rate
+    default: 0.002
+    description: AdamW learning rate.
+  - type: double
+    name: --learning_rate_decay
+    default: 0.97
+    description: Multiplicative learning rate decay per epoch (ExponentialLR gamma).
+  - type: integer
+    name: --batch_size
+    default: 1000
+    description: Number of (context, perturbation, readout) tuples per optimisation step.
+  - type: integer
+    name: --epochs
+    default: 21
+    description: Number of passes over all training tuples.
+    info:
+      test_default: 2
+  - type: integer
+    name: --seeds
+    multiple: true
+    default: [13, 14, 15, 16, 17]
+    description: Random seeds; one model is trained per seed and their predictions are averaged.
+    info:
+      test_default: 13
+resources:
+  - type: python_script
+    path: script.py
+  - path: lpm_model.py
+engines:
+  - type: docker
+    image: openproblems/base_pytorch_nvidia:1.0.0
+  - type: native
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [midtime, midmem, midcpu, gpu]

@@ -1,3 +1,12 @@
+# task_perturbation_prediction (unreleased)
+
+## NEW FUNCTIONALITY
+
+* `src/methods/lpm`: Add the Large Perturbation Model (LPM; Miladinovic et al., Nature Computational Science 2025),
+  a port of the authors' perturblib implementation that learns perturbation, readout and context embeddings and
+  decodes them with an MLP.
+
+
 # task_perturbation_prediction 1.1.0
 
 ## MAJOR CHANGES
