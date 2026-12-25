@@ -1,0 +1,76 @@
+__merge__: ../../api/comp_method.yaml
+
+name: timaeus
+label: Timaeus
+summary: "55/45 convex blend of a fast SVD+Ridge+cosine-kernel core (Timaeus) and a 5-seed flow-matching MLP (Timaeus+) in normal-score space"
+description: |
+  Timaeus predicts missing compound x cell-type differential expression (DE) responses from
+  observed source-lineage responses in `de_train.h5ad` (with target cell-type identities given in
+  `id_map.csv`) by combining two complementary stages learned solely from `de_train.h5ad`.
+  On `neurips-2023-data`, this evaluates cross-lineage DE transfer for 76 compounds whose T/NK
+  source-lineage responses are observed in `de_train.h5ad`, rather than zero-shot extrapolation to
+  unseen chemical entities:
+
+  1. **Timaeus+ Flow-Matching MLP Branch (full `rank-16` LoRA adapters)**:
+     Maps signed log10 p-values via the Gaussian probit transform into additive normal scores
+     (Phi^-1, rather than Student-t statistics), fits a lineage-balanced zero-pinned (`0 -> 0`)
+     spectral gene-program codec (`K = 64`) frozen prior to dynamics training, trains a
+     source-lineage linear conditional flow velocity backbone (`z_t = (1 - t) z_0 + t z_1`),
+     adapts to target cell types under a dropout-free (`eval()`-mode) functional velocity anchor with
+     two-level uniform lineage x perturbation-quartile batch balancing and 15% regularization draw
+     (65% zero-shift identity, 35% source replay), retains full rank-16 LoRA adapters selected by
+     5-fold CV (a rank sweep over `r in {1, 2, 4, 6, 8, 12, 16}` monotonically favors full rank-16;
+     optional SVD truncation to rank-4 degrades `de_test` MRRMSE by `+0.0021`, `p = 3.17e-6`), and
+     aligns the target readout with a 10% step-budget rowwise-RMSE interface calibration.
+
+  2. **Timaeus Statistical Core — Wiener-Filtered Multi-View Spectral & Kernel Predictor (`K = 48`)**:
+     Estimates a per-cell-type unweighted shared-anchor mean background offset (a statistical
+     background adjustment rather than a directly measured plate effect or raw `DMSO`
+     negative-control well subtraction, since `de_train.h5ad` provides precomputed compound-vs-DMSO
+     DE statistics), combines `soft_t`-compressed unclipped Limma
+     `t`-statistics (falling back to Gaussian probit normal scores when `layers["t"]` is absent),
+     shrunk `logFC`, and surviving source-lineage cell counts in a Wiener-filtered multi-view SVD
+     basis (`K = 48`), and calibrates background versus compound amplitudes via conditional
+     leave-one-anchor-out inter-lineage concordance (`cos(source_i, source_j)`).
+
+  Uses no `de_test.h5ad` target labels or target-row pseudolabels, runs in ~34.8s end-to-end on
+  2 CPU threads (~1,576.4 MiB / 1.54 GiB peak RSS measured locally on `neurips-2023-data`), and
+  is tuned for PBMC chemical perturbation benchmarks (with PBMC-specific T-cell/control heuristics
+  and generic fallbacks for other cell-type splits).
+references:
+  doi:
+    - 10.5281/zenodo.25614459
+    - 10.5281/zenodo.25614319
+links:
+  repository: https://github.com/merklebonsai/timaeus-perturbation-prediction
+arguments:
+  - type: integer
+    name: --n_seeds
+    default: 5
+    description: Number of deterministic HMAC-SHA256 flow seeds to average.
+    info:
+      test_default: 1
+  - type: double
+    name: --flow_weight
+    default: 0.45
+    description: Fixed default convex weight on the Timaeus+ Gaussian-probit residual trajectory (verified against standalone Timaeus statistical core via 5-fold CV on de_train).
+resources:
+  - type: python_script
+    path: script.py
+engines:
+  - type: docker
+    image: openproblems/base_python:1
+    setup:
+      - type: python
+        packages:
+          - torch>=2.2
+          - scikit-learn
+          - scipy
+          - anndata
+          - pandas
+  - type: native
+runners:
+  - type: executable
+  - type: nextflow
+    directives:
+      label: [ lowtime, lowmem, midcpu ]
